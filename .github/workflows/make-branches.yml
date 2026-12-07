@@ -1,0 +1,51 @@
+name: Build image branches
+
+on:
+  workflow_call:
+    inputs:
+      resolve-tags-first:
+        description: Resolve tags once before building branches
+        type: boolean
+        default: false
+    outputs:
+      images:
+        description: Matrix of image tags and branch commit SHAs
+        value: ${{ jobs.make_branches.outputs.images }}
+
+jobs:
+  make_branches:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    outputs:
+      images: ${{ steps.branches.outputs.images }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+
+      - name: Setup git
+        run: |
+          git config --global user.name "longkey1"
+          git config --global user.email "longkey1@users.noreply.github.com"
+          git fetch --all
+
+      - name: Build branches
+        id: branches
+        shell: bash
+        env:
+          RESOLVE_TAGS_FIRST: ${{ inputs.resolve-tags-first }}
+        run: |
+          if [[ "$RESOLVE_TAGS_FIRST" == true ]]; then
+            tags=$(make --no-print-directory print-tags)
+            make build "tags=$(printf '%s' "$tags" | tr '\n' ' ')"
+          else
+            make build
+            tags=$(make --no-print-directory print-tags)
+          fi
+          images=$(
+            for tag in $tags; do
+              sha=$(git rev-parse --verify "refs/heads/$tag")
+              jq -cn --arg tag "$tag" --arg sha "$sha" '{tag: $tag, sha: $sha}'
+            done | jq -cs '{include: .}'
+          )
+          echo "images=$images" >> "$GITHUB_OUTPUT"

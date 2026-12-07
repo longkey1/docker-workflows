@@ -1,0 +1,32 @@
+name: Build Docker image for testing
+description: Build and load a native test image with an architecture-specific GitHub Actions cache.
+inputs:
+  platform:
+    description: Target platform
+    required: true
+  cache-scope:
+    description: GitHub Actions cache scope
+    required: true
+  build-args:
+    description: Docker build arguments
+  file:
+    description: Dockerfile path
+    default: Dockerfile
+  tags:
+    description: Tags for the loaded image
+    default: image-under-test
+runs:
+  using: composite
+  steps:
+    - name: Build image
+      uses: docker/build-push-action@v7
+      with:
+        context: .
+        file: ${{ inputs.file }}
+        platforms: ${{ inputs.platform }}
+        build-args: ${{ inputs.build-args }}
+        pull: true
+        load: true
+        tags: ${{ inputs.tags }}
+        cache-from: type=gha,scope=${{ inputs.cache-scope }}
+        cache-to: type=gha,scope=${{ inputs.cache-scope }},mode=max,ignore-error=true
